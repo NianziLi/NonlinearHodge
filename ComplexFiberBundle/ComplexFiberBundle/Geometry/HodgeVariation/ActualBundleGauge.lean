@@ -1,0 +1,250 @@
+import ComplexFiberBundle.Geometry.HodgeVariation.ClassifyingType
+
+noncomputable section
+open Set Filter
+open scoped ContDiff Topology
+namespace ComplexFiberBundle.Geometry.HodgeVariation.OrbitDefect.BundleTypes
+
+variable {S G Z κ η : Type*} [TopologicalSpace S] [Group G] [TopologicalSpace G]
+    [NormedAddCommGroup Z] [NormedSpace ℂ Z]
+    {D : Charts S (Fin 2 → ℝ) κ} {H : Charts G Z η} {e : η}
+    {P E ι : Type*} [TopologicalSpace P] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {Q F ν : Type*} [TopologicalSpace Q] [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {A : Atlas P E S G ι} {B : Atlas Q F S G ν}
+
+set_option maxHeartbeats 2400000
+
+/-- A point in a fixed fiber is determined by its group coordinate. -/
+theorem coord_ext (h : Principal A D H) {x : S} {p q : P} (hp : A.π p = x) (hq : A.π q = x)
+    (he : (patch h x).ρ p = (patch h x).ρ q) : p = q := by
+  have ep := (patch h x).trivial p (by rw [hp]; exact (patch h x).mem)
+  have eq := (patch h x).trivial q (by rw [hq]; exact (patch h x).mem)
+  rw [hp,he] at ep
+  rw [hq] at eq
+  exact ep.symm.trans eq
+
+namespace ActualGauge
+
+private def point (h : Principal A D H) (x : S) (g : G) := A.R g ((patch h x).σ x)
+
+private def coord (h : Principal A D H) (p : P) := (patch h (A.π p)).ρ p
+
+omit [Group G] [TopologicalSpace G] in
+private theorem right_proj (A : Atlas P E S G ι) (g : G) (p : P) :
+    A.π (A.R g p) = A.π p := ((A.fibers p _).mpr ⟨g,rfl⟩).symm
+
+private theorem point_proj (h : Principal A D H) (x : S) (g : G) :
+    A.π (point h x g) = x := by
+  rw [point,right_proj,(patch h x).projects x (patch h x).mem]
+
+private theorem coord_point (h : Principal A D H) (x : S) (g : G) :
+    coord h (point h x g) = g := by
+  rw [coord,point_proj]
+  exact (patch h x).inverse x (patch h x).mem g
+
+private theorem coord_right (h : Principal A D H) (p : P) (g : G) :
+    coord h (A.R g p) = coord h p * g := by
+  rw [coord, right_proj]
+  exact inv_mul_eq_iff_eq_mul.mp (frame_ratio h (y := A.π p) (p := p) rfl rfl)
+
+private def gauge (h : Principal A D H) (k : Principal B D H) (v : S → G) (p : P) :=
+  point k (A.π p) (v (A.π p) * coord h p)
+
+private theorem gauge_proj (h : Principal A D H) (k : Principal B D H) (v : S → G) (p : P) :
+    B.π (gauge h k v p) = A.π p := point_proj k _ _
+
+private theorem gauge_right (h : Principal A D H) (k : Principal B D H) (v : S → G)
+    (p : P) (g : G) : gauge h k v (A.R g p) = B.R g (gauge h k v p) := by
+  rw [gauge,gauge,right_proj,coord_right,point,point,k.act,mul_assoc]
+
+private theorem gauge_left (h : Principal A D H) (k : Principal B D H) (v : S → G) (p : P) :
+    gauge k h (fun x => (v x)⁻¹) (gauge h k v p) = p := by
+  simp only [gauge,point_proj,coord_point,inv_mul_cancel_left]
+  exact (patch h (A.π p)).trivial p (patch h (A.π p)).mem
+
+/-- Composition through a chart of the intermediate space. -/
+private theorem compose_in_chart {X Y Z' L : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    [TopologicalSpace Y] [NormedAddCommGroup Z'] [NormedSpace ℝ Z']
+    [NormedAddCommGroup L] [NormedSpace ℝ L] (c : OpenPartialHomeomorph Y L)
+    (g : X → Y) (f : Y → Z') {x : X} (hx : g x ∈ c.source) (hc : ContinuousAt g x)
+    (hf : ContDiffAt ℝ ∞ (f ∘ c.symm) (c (g x)))
+    (hg : ContDiffAt ℝ ∞ (c ∘ g) x) : ContDiffAt ℝ ∞ (f ∘ g) x := by
+  apply (hf.comp x hg).congr_of_eventuallyEq
+  filter_upwards [hc.eventually (c.open_source.eventually_mem hx)] with t ht
+  simp only [Function.comp_apply,c.left_inv ht]
+
+private theorem inverse_tendsto {X Y : Type*} [TopologicalSpace X] [TopologicalSpace Y]
+    {c : OpenPartialHomeomorph X Y} {x : X} (hx : x ∈ c.source) :
+    Tendsto c.symm (𝓝 (c x)) (𝓝 x) := by
+  have ht := (c.symm.continuousAt (c.map_source hx)).tendsto
+  rwa [c.left_inv hx] at ht
+
+/-- In any two fixed principal product charts the new coordinate is a
+smooth base-dependent left multiplication of the old coordinate. -/
+private theorem gauge_local (h : Principal A D H) (k : Principal B D H) (v : S → G)
+    {x : S} {p : P} (ha : A.π p ∈ (patch h x).V) (hb : A.π p ∈ (patch k x).V) :
+    gauge h k v p = B.R ((((ofPrincipal k).frame x (A.π p))⁻¹ * v (A.π p) *
+      (ofPrincipal h).frame x (A.π p)) * (patch h x).ρ p) ((patch k x).σ (A.π p)) := by
+  have eq : ((ofPrincipal k).frame x (A.π p))⁻¹ * (v (A.π p) * coord h p) =
+      (patch k x).ρ (gauge h k v p) := by
+    have hp := patch_coordinate k hb (gauge h k v p) (gauge_proj h k v p)
+    have ev : (patch k (A.π p)).ρ (gauge h k v p) = v (A.π p) * coord h p :=
+      (patch k (A.π p)).inverse _ (patch k (A.π p)).mem _
+    rw [ev] at hp
+    exact hp
+  have he : ((ofPrincipal h).frame x (A.π p))⁻¹ * coord h p = (patch h x).ρ p :=
+    patch_coordinate h ha p rfl
+  have ht := (patch k x).trivial (gauge h k v p) (by rwa [gauge_proj])
+  rw [gauge_proj] at ht
+  rw [← he,mul_assoc,mul_assoc,mul_inv_cancel_left,eq,ht]
+
+variable [FiniteDimensional ℂ Z] [IsTopologicalGroup G]
+
+open NonlinearHodge.PaperGeometry.MultiComplexRegularity
+
+private theorem multiply_in_charts (hg : ComplexSemisimple H e)
+    {f g : E → G} {p : E} (cf : ContinuousAt f p) (cg : ContinuousAt g p)
+    (sf : ∀ j, f p ∈ (H.c j).source → ContDiffAt ℝ ∞ ((H.c j) ∘ f) p)
+    (sg : ∀ j, g p ∈ (H.c j).source → ContDiffAt ℝ ∞ ((H.c j) ∘ g) p)
+    {j : η} (hj : f p * g p ∈ (H.c j).source) :
+    ContDiffAt ℝ ∞ (fun y => H.c j (f y * g y)) p := by
+  let : CompleteSpace Z := FiniteDimensional.completeSpace ℂ Z
+  obtain ⟨r,hr⟩ := H.cover (f p)
+  obtain ⟨s,hs⟩ := H.cover (g p)
+  let u := fun y : Z × Z => (H.c r).symm y.1 * (H.c s).symm y.2
+  let a := (H.c r (f p),H.c s (g p))
+  have mr := (H.c r).map_source hr
+  have ms := (H.c s).map_source hs
+  have ha : u a ∈ (H.c j).source := by
+    simpa only [u,a,(H.c r).left_inv hr,(H.c s).left_inv hs] using hj
+  have cu : ContinuousAt u a :=
+    (((H.c r).symm.continuousAt mr).comp (f := Prod.fst) (x := a) continuousAt_fst).mul
+      (((H.c s).symm.continuousAt ms).comp (f := Prod.snd) (x := a) continuousAt_snd)
+  have hm : ContDiffAt ℝ ∞ ((H.c j) ∘ u) a := by
+    apply contDiffAt_of_eventually_differentiableAt
+    filter_upwards [continuousAt_fst.eventually ((H.c r).open_target.eventually_mem mr),
+      continuousAt_snd.eventually ((H.c s).open_target.eventually_mem ms),
+      cu.eventually ((H.c j).open_source.eventually_mem ha)] with y h₁ h₂ h₃
+    exact hg.mult r s j y.1 y.2 h₁ h₂ h₃
+  apply (hm.comp (f := fun y => (H.c r (f y),H.c s (g y))) p
+    ((sf r hr).prodMk (sg s hs))).congr_of_eventuallyEq
+  filter_upwards [cf.eventually ((H.c r).open_source.eventually_mem hr),
+    cg.eventually ((H.c s).open_source.eventually_mem hs)] with y hy hy'
+  simp only [Function.comp_apply,u,(H.c r).left_inv hy,(H.c s).left_inv hy']
+
+omit [IsTopologicalGroup G] [Group G] [FiniteDimensional ℂ Z] in
+private theorem smooth_patch_product {x : S} (C : PrincipalPatch B D H x)
+    {b : E → S} {g : E → G} {p : E} (cb : ContinuousAt b p) (cg : ContinuousAt g p)
+    (sb : ∀ i, b p ∈ (D.c i).source → ContDiffAt ℝ ∞ ((D.c i) ∘ b) p)
+    (sg : ∀ i, g p ∈ (H.c i).source → ContDiffAt ℝ ∞ ((H.c i) ∘ g) p)
+    (hb : b p ∈ C.V) {j : ν} (hj : B.R (g p) (C.σ (b p)) ∈ (B.c j).source) :
+    ContDiffAt ℝ ∞ (fun y => B.c j (B.R (g y) (C.σ (b y)))) p := by
+  obtain ⟨r,hr⟩ := D.cover (b p)
+  obtain ⟨s,hs⟩ := H.cover (g p)
+  have hm := C.smooth r s j (D.c r (b p)) (H.c s (g p))
+    ((D.c r).map_source hr) ((H.c s).map_source hs)
+    (by rwa [(D.c r).left_inv hr])
+    (by rwa [(H.c s).left_inv hs,(D.c r).left_inv hr])
+  apply (hm.comp (f := fun y => (D.c r (b y),H.c s (g y))) p
+    ((sb r hr).prodMk (sg s hs))).congr_of_eventuallyEq
+  filter_upwards [cb.eventually ((D.c r).open_source.eventually_mem hr),
+    cg.eventually ((H.c s).open_source.eventually_mem hs)] with y hy hy'
+  simp only [Function.comp_apply,(D.c r).left_inv hy,(H.c s).left_inv hy']
+
+private theorem gauge_smooth (hg : ComplexSemisimple H e)
+    (h : Principal A D H) (k : Principal B D H) (v : S → G)
+    (hv : ∀ x, SmoothGroupAt D H
+      (fun y => ((ofPrincipal k).frame x y)⁻¹ * v y * (ofPrincipal h).frame x y) x) :
+    Continuous (gauge h k v) ∧ SmoothBundleMap A B (gauge h k v) := by
+  suffices hall : ∀ p, ContinuousAt (gauge h k v) p ∧
+      ∀ i j, p ∈ (A.c i).source → gauge h k v p ∈ (B.c j).source →
+        ContDiffAt ℝ ∞ ((B.c j) ∘ gauge h k v ∘ (A.c i).symm) (A.c i p) from
+    ⟨continuous_iff_continuousAt.mpr (fun p => (hall p).1),fun p => (hall p).2⟩
+  intro p
+  let x := A.π p
+  let C := patch h x
+  let T := patch k x
+  let a := fun y => ((ofPrincipal k).frame x y)⁻¹ * v y * (ofPrincipal h).frame x y
+  have ha : SmoothGroupAt D H a x := hv x
+  have hp : ContinuousAt A.π p := A.cπ.continuousAt
+  have hc : ContinuousAt C.ρ p :=
+    C.contGroup.continuousAt ((C.op.preimage A.cπ).mem_nhds C.mem)
+  have ht : ContinuousAt T.σ (A.π p) := T.cont.continuousAt (T.op.mem_nhds T.mem)
+  have he : gauge h k v =ᶠ[𝓝 p] fun q => B.R (a (A.π q) * C.ρ q) (T.σ (A.π q)) := by
+    filter_upwards [hp.eventually (C.op.eventually_mem C.mem),
+      hp.eventually (T.op.eventually_mem T.mem)] with q hq hq'
+    exact gauge_local h k v hq hq'
+  constructor
+  · apply ContinuousAt.congr _ he.symm
+    have hh : ContinuousAt (fun q => (a (A.π q) * C.ρ q, T.σ (A.π q))) p :=
+      ((ha.1.comp hp).mul hc).prodMk_nhds (ht.comp hp)
+    exact k.joint.continuousAt.comp hh
+  intro i j hi hj
+  let w := A.c i p
+  let r := (A.c i).symm
+  let b := A.π ∘ r
+  let t := C.ρ ∘ r
+  have hw : w ∈ (A.c i).target := (A.c i).map_source hi
+  have hr : r w = p := (A.c i).left_inv hi
+  have hb : b w = A.π p := congrArg A.π hr
+  have cr : ContinuousAt r w := (A.c i).symm.continuousAt hw
+  have cb : ContinuousAt b w := A.cπ.continuousAt.comp cr
+  have ct : ContinuousAt t w := ContinuousAt.comp (by rwa [hr]) cr
+  have ca : ContinuousAt (a ∘ b) w := ContinuousAt.comp (by rw [hb]; exact ha.1) cb
+  have sb : ∀ l, b w ∈ (D.c l).source → ContDiffAt ℝ ∞ ((D.c l) ∘ b) w :=
+    fun l hl => h.projection i l w hw hl
+  have st : ∀ l, t w ∈ (H.c l).source → ContDiffAt ℝ ∞ ((H.c l) ∘ t) w :=
+    fun l hl => C.coSmooth i l w hw (by rw [show (A.c i).symm w = p from hr]; exact C.mem) hl
+  have sa : ∀ l, (a ∘ b) w ∈ (H.c l).source → ContDiffAt ℝ ∞ ((H.c l) ∘ a ∘ b) w := by
+    intro l hl
+    obtain ⟨m,hm⟩ := D.cover (b w)
+    apply compose_in_chart (D.c m) b ((H.c l) ∘ a) hm cb _ (sb m hm)
+    rw [Function.comp_apply,hb] at hl
+    rw [hb] at hm ⊢
+    exact ha.2 m l hm hl
+  let u := fun z => a (b z) * t z
+  have su : ∀ l, u w ∈ (H.c l).source → ContDiffAt ℝ ∞ ((H.c l) ∘ u) w :=
+    fun l hl => multiply_in_charts hg ca ct sa st hl
+  have hj' : B.R (u w) (T.σ (b w)) ∈ (B.c j).source := by
+    rw [he.self_of_nhds] at hj
+    simpa only [u,t,b,Function.comp_apply,hr] using hj
+  have hs := smooth_patch_product T cb (show ContinuousAt u w from ca.mul ct) sb su
+    (by rw [hb]; exact T.mem) hj'
+  apply hs.congr_of_eventuallyEq
+  filter_upwards [(inverse_tendsto hi).eventually he] with y hy
+  exact congrArg (B.c j) hy
+
+end ActualGauge
+
+open ActualGauge
+
+variable [FiniteDimensional ℂ Z] [IsTopologicalGroup G]
+
+/-- Realize the prescribed pointwise change of frames by a genuine
+principal diffeomorphism, with exactly that action in the chosen fibers. -/
+theorem actual_gauge (hg : ComplexSemisimple H e)
+    (h : Principal A D H) (k : Principal B D H) (v : S → G)
+    (hv : ∀ x, SmoothGroupAt D H
+      (fun y => ((ofPrincipal k).frame x y)⁻¹ * v y * (ofPrincipal h).frame x y) x) :
+    ∃ f : P ≃ₜ Q, (∀ p, B.π (f p) = A.π p) ∧ (∀ p g, f (A.R g p) = B.R g (f p)) ∧
+      SmoothBundleMap A B f ∧ SmoothBundleMap B A f.symm ∧
+      ∀ p, (patch k (A.π p)).ρ (f p) = v (A.π p) * (patch h (A.π p)).ρ p := by
+  obtain ⟨cf,sf⟩ := gauge_smooth hg h k v hv
+  obtain ⟨cg,sg⟩ := gauge_smooth hg k h (fun y => (v y)⁻¹) (by
+    intro x
+    apply (SmoothGroupAt.inv hg (hv x)).congr
+    filter_upwards with y
+    group)
+  let f : P ≃ₜ Q := {
+    toFun := gauge h k v
+    invFun := gauge k h (fun y => (v y)⁻¹)
+    left_inv := gauge_left h k v
+    right_inv := fun q => by
+      simpa only [inv_inv] using gauge_left k h (fun y => (v y)⁻¹) q
+    continuous_toFun := cf
+    continuous_invFun := cg }
+  refine ⟨f,gauge_proj h k v,gauge_right h k v,sf,sg,fun p => ?_⟩
+  exact (patch k (A.π p)).inverse _ (patch k (A.π p)).mem _
+
+end ComplexFiberBundle.Geometry.HodgeVariation.OrbitDefect.BundleTypes
+end
