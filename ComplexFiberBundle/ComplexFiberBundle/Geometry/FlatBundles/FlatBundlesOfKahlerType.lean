@@ -10,8 +10,7 @@ import ComplexFiberBundle.Geometry.FlatBundles.CompleteBundleCategory
 
 /-!
 Li and Sheng, Connections, metrics and Higgs fields on complex fiber
-bundles, arXiv:2602.13838v3, Introduction, Definition 1.10, line 313,
-and the preceding model metric assumption.
+bundles, arXiv:2602.13838, Assumption 1.9 and Definition 1.10.
 
 The Introduction defines a holomorphic fibration as a holomorphic
 submersion. We use the transverse holomorphic foliation description of
@@ -501,8 +500,8 @@ def IsClosedAutEmbedding (Y : ComplexManifold.{u}) {H : Type u}
   Topology.IsClosedEmbedding (fun g : H => j g)
 
 /-- The model metric assumption immediately before Definition 1.10.
-The connected complex Lie group acts through its specified closed
-inclusion in Aut(Y). The subgroup K is exactly the metric stabilizer. -/
+The connected complex reductive Lie group acts faithfully and
+holomorphically on Y. The subgroup K is exactly the metric stabilizer. -/
 structure ModelMetricAssumption (Y G : ComplexManifold.{u})
     [Group G.carrier] (j : G.carrier →* CategoryTheory.Aut Y) : Prop where
   connected : ConnectedSpace G.carrier
@@ -511,7 +510,7 @@ structure ModelMetricAssumption (Y G : ComplexManifold.{u})
   inversion : MDifferentiable 𝓘(ℂ,G.model) 𝓘(ℂ,G.model)
     (fun g : G.carrier => g⁻¹)
   reductive : IsReductiveSubgroup G Set.univ
-  closedInAut : IsClosedAutEmbedding Y j
+  faithful : Function.Injective j
   jointHolomorphic : MDifferentiable (𝓘(ℂ,G.model).prod 𝓘(ℂ,Y.model))
     𝓘(ℂ,Y.model) (fun p : G.carrier × Y.carrier =>
       (j p.1).asIso.hom.toFun p.2)
