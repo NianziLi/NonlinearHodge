@@ -19,10 +19,6 @@ Nianzi Li and Mao Sheng · [arXiv:2607.13450](https://arxiv.org/abs/2607.13450)
 | Theorem 6.10 | The degree and anomaly identities for fiberwise holomorphic morphisms between nonlinear harmonic bundles. | [`energy`](NonlinearBKNMorphism/Geometry/Correspondence/SeparateMorphisms.lean#L96)<br>[`anomaly`](NonlinearBKNMorphism/Geometry/Correspondence/SeparateMorphisms.lean#L148) |
 | Theorem 1.13 | The bijection between flat morphisms and degree-zero Higgs morphisms under the Hamiltonian action and compactness hypotheses. | [`morphism_correspondence`](NonlinearBKNMorphism/Geometry/Correspondence/DegreeZeroLocus.lean#L108) |
 
-The formalization follows the revised manuscript. In Example 3.7 the degree formula uses the given relatively cscK form. The proof of [`relative_of_local_paths`](NonlinearBKNMorphism/Geometry/HarmonicMetric/CscKPotentials.lean#L114) constructs a global representative from local potentials and smooth paths of solutions on overlaps. The local deformation theory is an input from [Dervan and Sektnan, Lemma 3.8](https://arxiv.org/pdf/1907.11014#page=16).
-
-In Example 6.13 the morphism is written in the flat coordinate `z`. The Kähler form for the Higgs complex structure uses the [unitary coordinate](NonlinearBKNMorphism/Examples/Morphisms/NoncompactMetric.lean#L128) `ξ = exp(−φ) z`.
-
 ## Index of results
 
 The links below point to the Lean declarations for the numbered theorems, propositions, lemmas, corollaries and examples in each section.
